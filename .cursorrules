@@ -39,12 +39,36 @@ When assigned a new task:
 Each experiment should be self-contained:
 ```
 experiment-name/
-├── README.md          # Required: includes TL;DR
-├── src/              # Source code (if applicable)
-├── tests/            # Tests (if applicable)
-├── data/             # Data files (if needed)
-└── .gitignore        # Ignore build artifacts, secrets, etc.
+├── README.md              # Required: includes TL;DR
+├── CLAUDE.md              # Optional: detailed agent specifications
+├── .claude/
+│   └── settings.json      # Optional: SessionStart hooks, config
+├── src/                   # Source code (if applicable)
+├── tests/                 # Tests (if applicable)
+├── data/                  # Data files (if needed)
+├── .env.example           # Template for required env vars
+└── .gitignore            # Ignore build artifacts, secrets, etc.
 ```
+
+## Claude Code Web Features
+
+**Automation with SessionStart Hooks**
+- Create `.claude/settings.json` in experiment directory when setup is needed
+- Use SessionStart hooks to auto-install dependencies
+- Example: `"SessionStart": "pip install -r requirements.txt"`
+- Use `CLAUDE_ENV_FILE` to persist environment variables
+
+**Documentation Best Practices**
+- Add `CLAUDE.md` for complex experiments requiring detailed specifications
+- Use `@filename.md` syntax to reference shared documentation
+- Run `check-tools` before starting to verify required toolchains
+- Keep documentation focused and current
+
+**Environment Awareness**
+- Check `CLAUDE_CODE_REMOTE` environment variable in scripts
+- Conditionally run operations based on local vs remote execution
+- Use minimal network access (only allowlist what's needed)
+- Never commit secrets - use .env files that are gitignored
 
 ## Communication Style
 
