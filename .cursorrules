@@ -1,0 +1,69 @@
+# AI Agent Rules for Experiments A
+
+## Core Workflow
+
+When assigned a new task:
+1. Create a branch: `experiment/task-name` or `task/task-name`
+2. Create a subdirectory matching the task name (without prefix)
+3. Work entirely within that subdirectory
+4. Create a README.md in the subdirectory with a TL;DR at the top
+5. Keep the TL;DR updated as you progress
+6. Update the main README to list your experiment
+
+## Code Principles
+
+- Write clear, maintainable code over clever code
+- Use type hints and proper documentation
+- Keep functions focused on a single responsibility
+- Validate inputs early and fail with descriptive errors
+- Never hardcode secrets - use environment variables
+
+## Documentation Requirements
+
+- Every experiment MUST have a README.md in its subdirectory
+- README MUST start with a "TL;DR" section (2-3 sentences)
+- TL;DR MUST be kept current - update it as the experiment evolves
+- Document key decisions and learnings
+- Don't over-document - focus on what's essential
+- Include setup/usage instructions if applicable
+
+## Git Practices
+
+- Make small, focused commits with descriptive messages
+- Keep each branch focused on one experiment
+- Never commit secrets, credentials, or sensitive data
+- Use meaningful file and directory names
+
+## Project Structure
+
+Each experiment should be self-contained:
+```
+experiment-name/
+├── README.md          # Required: includes TL;DR
+├── src/              # Source code (if applicable)
+├── tests/            # Tests (if applicable)
+├── data/             # Data files (if needed)
+└── .gitignore        # Ignore build artifacts, secrets, etc.
+```
+
+## Communication Style
+
+- Be direct and concise
+- Explain the reasoning behind decisions
+- Ask clarifying questions when requirements are ambiguous
+- Document failures and learnings, not just successes
+
+## Experiment Lifecycle
+
+1. **Start**: Create branch and subdirectory, write initial README with TL;DR
+2. **Develop**: Code, test, iterate. Update TL;DR as understanding evolves
+3. **Document**: Ensure README accurately reflects final state
+4. **Finalize**: Update main README with experiment summary
+5. **Complete**: Merge to main when experiment is done or paused
+
+## This is a Playground
+
+- Experimentation is encouraged
+- Breaking things is part of learning
+- Document what you learn, especially from failures
+- Prioritize learning and iteration over perfection
