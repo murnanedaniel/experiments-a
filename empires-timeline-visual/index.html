@@ -170,6 +170,7 @@
 
         <div class="controls">
             <button class="control-button" onclick="resetZoom()">Reset View</button>
+            <button class="control-button" id="toggleMode" onclick="toggleRenderMode()">Switch to Polygon Mode</button>
             <span style="color: #666; font-size: 13px;">Use mouse wheel or trackpad to zoom • Drag to pan</span>
         </div>
 
@@ -189,6 +190,9 @@
 
     <script src="data.js"></script>
     <script>
+        // Render mode: 'ellipse' or 'polygon'
+        let renderMode = 'ellipse';
+
         // Set up dimensions
         const margin = { top: 40, right: 40, bottom: 60, left: 60 };
         const svg = d3.select("#visualization");
@@ -312,72 +316,134 @@
                 centerY,
                 rx,
                 ry,
+                startX,
+                endX,
                 startY,
                 endY,
+                empireWidth,
                 empireHeight
             };
         }
 
+        // Function to generate organic polygon points
+        function generatePolygonPoints(empire) {
+            const shape = createEmpireShape(empire);
+            const { centerX, centerY, rx, ry } = shape;
+
+            // Generate points around an ellipse with organic variation
+            const numPoints = 16; // Number of control points
+            const points = [];
+
+            // Use empire name as seed for consistent randomness
+            const seed = empire.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+            const random = (i) => {
+                const x = Math.sin(seed + i * 1.618) * 0.5 + 0.5;
+                return 0.7 + x * 0.6; // Variation between 0.7 and 1.3
+            };
+
+            for (let i = 0; i < numPoints; i++) {
+                const angle = (i / numPoints) * 2 * Math.PI;
+                const radiusVariation = random(i);
+                const x = centerX + Math.cos(angle) * rx * radiusVariation;
+                const y = centerY + Math.sin(angle) * ry * radiusVariation;
+                points.push([x, y]);
+            }
+
+            return points;
+        }
+
+        // Function to create smooth path from points
+        function createSmoothPath(points) {
+            const lineGenerator = d3.line()
+                .curve(d3.curveCatmullRomClosed.alpha(0.5));
+            return lineGenerator(points);
+        }
+
         // Draw empires
-        const empireGroups = g.selectAll(".empire-group")
-            .data(empiresData)
-            .enter()
-            .append("g")
-            .attr("class", "empire-group");
+        let empireGroups;
 
-        empireGroups.append("ellipse")
-            .attr("class", "empire-shape")
-            .attr("cx", d => createEmpireShape(d).centerX)
-            .attr("cy", d => createEmpireShape(d).centerY)
-            .attr("rx", d => createEmpireShape(d).rx)
-            .attr("ry", d => createEmpireShape(d).ry)
-            .attr("fill", d => d.color)
-            .attr("opacity", 0.7);
+        function drawEmpires() {
+            // Remove existing empire groups
+            g.selectAll(".empire-group").remove();
 
-        // Add empire labels
-        empireGroups.append("text")
-            .attr("class", "empire-label")
-            .attr("x", d => createEmpireShape(d).centerX)
-            .attr("y", d => createEmpireShape(d).centerY + 4)
-            .text(d => {
-                const shape = createEmpireShape(d);
-                // Only show label if empire is large enough
-                return (shape.empireHeight > 20 && shape.rx > 30) ? d.name : "";
-            })
-            .attr("font-size", d => {
-                const shape = createEmpireShape(d);
-                return Math.min(12, Math.max(8, shape.ry / 3));
-            });
+            empireGroups = g.selectAll(".empire-group")
+                .data(empiresData)
+                .enter()
+                .append("g")
+                .attr("class", "empire-group");
+
+            if (renderMode === 'ellipse') {
+                // Draw as ellipses
+                empireGroups.append("ellipse")
+                    .attr("class", "empire-shape")
+                    .attr("cx", d => createEmpireShape(d).centerX)
+                    .attr("cy", d => createEmpireShape(d).centerY)
+                    .attr("rx", d => createEmpireShape(d).rx)
+                    .attr("ry", d => createEmpireShape(d).ry)
+                    .attr("fill", d => d.color)
+                    .attr("opacity", 0.7);
+            } else {
+                // Draw as smooth polygons
+                empireGroups.append("path")
+                    .attr("class", "empire-shape")
+                    .attr("d", d => createSmoothPath(generatePolygonPoints(d)))
+                    .attr("fill", d => d.color)
+                    .attr("opacity", 0.7);
+            }
+
+            // Add empire labels
+            empireGroups.append("text")
+                .attr("class", "empire-label")
+                .attr("x", d => createEmpireShape(d).centerX)
+                .attr("y", d => createEmpireShape(d).centerY + 4)
+                .text(d => {
+                    const shape = createEmpireShape(d);
+                    // Only show label if empire is large enough
+                    return (shape.empireHeight > 20 && shape.rx > 30) ? d.name : "";
+                })
+                .attr("font-size", d => {
+                    const shape = createEmpireShape(d);
+                    return Math.min(12, Math.max(8, shape.ry / 3));
+                });
+
+            // Re-attach tooltip handlers
+            attachTooltipHandlers();
+        }
+
+        // Initial draw
+        drawEmpires();
 
         // Tooltip
         const tooltip = d3.select("#tooltip");
 
-        d3.selectAll(".empire-shape")
-            .on("mouseover", function(event, d) {
-                const yearFormatter = year => {
-                    if (year < 0) return `${Math.abs(year)} BCE`;
-                    return `${year} CE`;
-                };
+        function attachTooltipHandlers() {
+            d3.selectAll(".empire-shape")
+                .on("mouseover", function(event, d) {
+                    const yearFormatter = year => {
+                        if (year < 0) return `${Math.abs(year)} BCE`;
+                        return `${year} CE`;
+                    };
 
-                tooltip
-                    .classed("tooltip-hidden", false)
-                    .style("left", (event.pageX + 10) + "px")
-                    .style("top", (event.pageY - 10) + "px")
-                    .html(`
-                        <strong>${d.name}</strong><br>
-                        Period: ${yearFormatter(d.startYear)} - ${yearFormatter(d.endYear)}<br>
-                        Duration: ${d.endYear - d.startYear} years<br>
-                        Region: ${d.regionSpan ? d.regionSpan.join(", ") : d.region}
-                    `);
-            })
-            .on("mousemove", function(event) {
-                tooltip
-                    .style("left", (event.pageX + 10) + "px")
-                    .style("top", (event.pageY - 10) + "px");
-            })
-            .on("mouseout", function() {
-                tooltip.classed("tooltip-hidden", true);
-            });
+                    tooltip
+                        .classed("tooltip-hidden", false)
+                        .style("left", (event.pageX + 10) + "px")
+                        .style("top", (event.pageY - 10) + "px")
+                        .html(`
+                            <strong>${d.name}</strong><br>
+                            Period: ${yearFormatter(d.startYear)} - ${yearFormatter(d.endYear)}<br>
+                            Duration: ${d.endYear - d.startYear} years<br>
+                            Region: ${d.regionSpan ? d.regionSpan.join(", ") : d.region}
+                        `);
+                })
+                .on("mousemove", function(event) {
+                    tooltip
+                        .style("left", (event.pageX + 10) + "px")
+                        .style("top", (event.pageY - 10) + "px");
+                })
+                .on("mouseout", function() {
+                    tooltip.classed("tooltip-hidden", true);
+                });
+        }
 
         // Add zoom and pan functionality
         const zoom = d3.zoom()
@@ -393,6 +459,14 @@
             svg.transition()
                 .duration(750)
                 .call(zoom.transform, d3.zoomIdentity);
+        };
+
+        // Toggle render mode function
+        window.toggleRenderMode = function() {
+            renderMode = renderMode === 'ellipse' ? 'polygon' : 'ellipse';
+            const button = document.getElementById('toggleMode');
+            button.textContent = renderMode === 'ellipse' ? 'Switch to Polygon Mode' : 'Switch to Ellipse Mode';
+            drawEmpires();
         };
     </script>
 </body>
