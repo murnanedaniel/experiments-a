@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>World GeoHistogram - Empire Timeline Visualization</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: 'Arial', sans-serif;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+
+        #visualization {
+            width: 100%;
+            height: 900px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .empire-shape {
+            stroke: rgba(0,0,0,0.3);
+            stroke-width: 1;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .empire-shape:hover {
+            opacity: 0.8;
+            stroke: #000;
+            stroke-width: 2;
+        }
+
+        .region-column {
+            fill: none;
+            stroke: #ddd;
+            stroke-width: 1;
+        }
+
+        .time-line {
+            stroke: #ccc;
+            stroke-width: 1;
+        }
+
+        .time-label, .region-label {
+            font-size: 12px;
+            fill: #666;
+        }
+
+        .region-label {
+            font-size: 14px;
+            font-weight: bold;
+            fill: #333;
+        }
+
+        .axis-label {
+            font-size: 16px;
+            font-weight: bold;
+            fill: #333;
+        }
+
+        .tooltip {
+            position: absolute;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            border-radius: 4px;
+            pointer-events: none;
+            font-size: 13px;
+            z-index: 1000;
+            max-width: 250px;
+        }
+
+        .tooltip-hidden {
+            opacity: 0;
+        }
+
+        .empire-label {
+            font-size: 10px;
+            fill: #333;
+            font-weight: bold;
+            pointer-events: none;
+            text-anchor: middle;
+        }
+
+        .info-box {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 4px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .controls {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .control-button {
+            padding: 8px 16px;
+            background: #4682B4;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .control-button:hover {
+            background: #36648B;
+        }
+
+        .legend {
+            margin-top: 20px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+            border: 1px solid #ccc;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>World GeoHistogram</h1>
+        <div class="subtitle">
+            The Rise and Fall of Empires: 7000 BCE - 2000 CE
+        </div>
+
+        <div class="controls">
+            <button class="control-button" onclick="resetZoom()">Reset View</button>
+            <span style="color: #666; font-size: 13px;">Use mouse wheel or trackpad to zoom • Drag to pan</span>
+        </div>
+
+        <svg id="visualization"></svg>
+
+        <div class="info-box">
+            <strong>How to read this visualization:</strong><br>
+            • <strong>Horizontal (X-axis):</strong> Geographic regions from West to East<br>
+            • <strong>Vertical (Y-axis):</strong> Time flowing upward from 7000 BCE (bottom) to 2000 CE (top)<br>
+            • <strong>Colored shapes:</strong> Each represents an empire or civilization<br>
+            • <strong>Size:</strong> Indicates geographic reach and relative power<br>
+            • <strong>Hover:</strong> Over any empire to see details
+        </div>
+    </div>
+
+    <div class="tooltip tooltip-hidden" id="tooltip"></div>
+
+    <script src="data.js"></script>
+    <script>
+        // Set up dimensions
+        const margin = { top: 40, right: 40, bottom: 60, left: 60 };
+        const svg = d3.select("#visualization");
+        const container = document.querySelector("#visualization");
+        const width = container.clientWidth - margin.left - margin.right;
+        const height = container.clientHeight - margin.top - margin.bottom;
+
+        // Set SVG dimensions
+        svg.attr("width", container.clientWidth)
+           .attr("height", container.clientHeight);
+
+        // Create main group
+        const g = svg.append("g")
+            .attr("transform", `translate(${margin.left},${margin.top})`);
+
+        // Calculate column width
+        const columnWidth = width / regions.length;
+
+        // Draw region columns
+        regions.forEach((region, i) => {
+            g.append("rect")
+                .attr("class", "region-column")
+                .attr("x", i * columnWidth)
+                .attr("y", 0)
+                .attr("width", columnWidth)
+                .attr("height", height)
+                .attr("fill", i % 2 === 0 ? "#fafafa" : "#f5f5f5");
+        });
+
+        // Draw time gridlines and labels
+        const timeMarkers = [
+            { year: -7000, label: "7000 BCE" },
+            { year: -6000, label: "6000 BCE" },
+            { year: -5000, label: "5000 BCE" },
+            { year: -4000, label: "4000 BCE" },
+            { year: -3000, label: "3000 BCE" },
+            { year: -2000, label: "2000 BCE" },
+            { year: -1000, label: "1000 BCE" },
+            { year: 0, label: "CE / BCE" },
+            { year: 500, label: "500 CE" },
+            { year: 1000, label: "1000 CE" },
+            { year: 1500, label: "1500 CE" },
+            { year: 2000, label: "2000 CE" }
+        ];
+
+        timeMarkers.forEach(marker => {
+            const y = height - (yearToY(marker.year) * height);
+
+            g.append("line")
+                .attr("class", "time-line")
+                .attr("x1", 0)
+                .attr("x2", width)
+                .attr("y1", y)
+                .attr("y2", y)
+                .attr("stroke-width", marker.year === 0 ? 2 : 1)
+                .attr("stroke", marker.year === 0 ? "#666" : "#ddd");
+
+            g.append("text")
+                .attr("class", "time-label")
+                .attr("x", -10)
+                .attr("y", y + 4)
+                .attr("text-anchor", "end")
+                .text(marker.label);
+        });
+
+        // Draw region labels at top
+        regions.forEach((region, i) => {
+            g.append("text")
+                .attr("class", "region-label")
+                .attr("x", i * columnWidth + columnWidth / 2)
+                .attr("y", -10)
+                .attr("text-anchor", "middle")
+                .text(region.label);
+        });
+
+        // Add axis labels
+        g.append("text")
+            .attr("class", "axis-label")
+            .attr("x", -30)
+            .attr("y", -25)
+            .attr("text-anchor", "start")
+            .text("WEST");
+
+        g.append("text")
+            .attr("class", "axis-label")
+            .attr("x", width + 5)
+            .attr("y", -25)
+            .attr("text-anchor", "start")
+            .text("EAST");
+
+        // Function to get region index
+        function getRegionX(regionName) {
+            const region = regions.find(r => r.id === regionName);
+            return region ? region.x * columnWidth : 0;
+        }
+
+        // Function to create empire shapes
+        function createEmpireShape(empire) {
+            const startY = height - (yearToY(empire.startYear) * height);
+            const endY = height - (yearToY(empire.endYear) * height);
+            const empireHeight = startY - endY;
+
+            // Determine horizontal span
+            const regionSpan = empire.regionSpan || [empire.region];
+            const regionIndices = regionSpan.map(r => regions.findIndex(reg => reg.id === r));
+            const minRegion = Math.min(...regionIndices);
+            const maxRegion = Math.max(...regionIndices);
+
+            const startX = minRegion * columnWidth + columnWidth * 0.1;
+            const endX = (maxRegion + 1) * columnWidth - columnWidth * 0.1;
+            const empireWidth = endX - startX;
+
+            // Create ellipse/blob shape
+            const centerX = startX + empireWidth / 2;
+            const centerY = endY + empireHeight / 2;
+            const rx = empireWidth / 2;
+            const ry = empireHeight / 2;
+
+            return {
+                centerX,
+                centerY,
+                rx,
+                ry,
+                startY,
+                endY,
+                empireHeight
+            };
+        }
+
+        // Draw empires
+        const empireGroups = g.selectAll(".empire-group")
+            .data(empiresData)
+            .enter()
+            .append("g")
+            .attr("class", "empire-group");
+
+        empireGroups.append("ellipse")
+            .attr("class", "empire-shape")
+            .attr("cx", d => createEmpireShape(d).centerX)
+            .attr("cy", d => createEmpireShape(d).centerY)
+            .attr("rx", d => createEmpireShape(d).rx)
+            .attr("ry", d => createEmpireShape(d).ry)
+            .attr("fill", d => d.color)
+            .attr("opacity", 0.7);
+
+        // Add empire labels
+        empireGroups.append("text")
+            .attr("class", "empire-label")
+            .attr("x", d => createEmpireShape(d).centerX)
+            .attr("y", d => createEmpireShape(d).centerY + 4)
+            .text(d => {
+                const shape = createEmpireShape(d);
+                // Only show label if empire is large enough
+                return (shape.empireHeight > 20 && shape.rx > 30) ? d.name : "";
+            })
+            .attr("font-size", d => {
+                const shape = createEmpireShape(d);
+                return Math.min(12, Math.max(8, shape.ry / 3));
+            });
+
+        // Tooltip
+        const tooltip = d3.select("#tooltip");
+
+        d3.selectAll(".empire-shape")
+            .on("mouseover", function(event, d) {
+                const yearFormatter = year => {
+                    if (year < 0) return `${Math.abs(year)} BCE`;
+                    return `${year} CE`;
+                };
+
+                tooltip
+                    .classed("tooltip-hidden", false)
+                    .style("left", (event.pageX + 10) + "px")
+                    .style("top", (event.pageY - 10) + "px")
+                    .html(`
+                        <strong>${d.name}</strong><br>
+                        Period: ${yearFormatter(d.startYear)} - ${yearFormatter(d.endYear)}<br>
+                        Duration: ${d.endYear - d.startYear} years<br>
+                        Region: ${d.regionSpan ? d.regionSpan.join(", ") : d.region}
+                    `);
+            })
+            .on("mousemove", function(event) {
+                tooltip
+                    .style("left", (event.pageX + 10) + "px")
+                    .style("top", (event.pageY - 10) + "px");
+            })
+            .on("mouseout", function() {
+                tooltip.classed("tooltip-hidden", true);
+            });
+
+        // Add zoom and pan functionality
+        const zoom = d3.zoom()
+            .scaleExtent([0.5, 5])
+            .on("zoom", (event) => {
+                g.attr("transform", `translate(${margin.left + event.transform.x},${margin.top + event.transform.y}) scale(${event.transform.k})`);
+            });
+
+        svg.call(zoom);
+
+        // Reset zoom function
+        window.resetZoom = function() {
+            svg.transition()
+                .duration(750)
+                .call(zoom.transform, d3.zoomIdentity);
+        };
+    </script>
+</body>
+</html>
