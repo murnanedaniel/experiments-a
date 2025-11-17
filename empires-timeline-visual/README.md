@@ -22,6 +22,17 @@ The visualization uses:
 
 Simply open `index.html` in a web browser. No build step or dependencies required.
 
+## Deployment
+
+This experiment is automatically deployed to GitHub Pages via GitHub Actions on every push to `main`. The site will be available at:
+- `<your-username>.github.io/experiments-a/experiments/empires-timeline-visual/`
+- Or with a custom domain: `danielmurnane.com/experiments/empires-timeline-visual/`
+
+The GitHub Actions workflow (`.github/workflows/deploy-pages.yml`) handles:
+- Building the subdirectory structure
+- Copying static files
+- Deploying to GitHub Pages
+
 ## Technology
 
 - Pure HTML/CSS/JavaScript
